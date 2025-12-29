@@ -1,0 +1,28 @@
+package com.example.PracticeSpringBoot.Services;
+
+
+import com.example.PracticeSpringBoot.Dtos.UserDto;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+@Service
+public class TokenService {
+    private RestTemplate restTemplate;
+    public TokenService(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
+
+    public boolean validateToken(String token) {
+        UserDto userDto=restTemplate
+                .getForObject("http://localhost:8080/users/validate/"+token,
+                        UserDto.class);
+
+        if(userDto != null
+                && !userDto.getName().isEmpty()
+                && !userDto.getEmail().isEmpty()){
+            return true;
+
+        }
+        return false;
+    }
+}

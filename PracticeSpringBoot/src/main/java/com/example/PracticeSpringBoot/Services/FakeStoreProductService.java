@@ -1,0 +1,97 @@
+package com.example.PracticeSpringBoot.Services;
+
+import com.example.PracticeSpringBoot.Dtos.FakeStoreProductDto;
+import com.example.PracticeSpringBoot.Dtos.ProductNotFoundExceptionDto;
+import com.example.PracticeSpringBoot.Models.Category;
+import com.example.PracticeSpringBoot.Models.Product;
+import com.example.PracticeSpringBoot.exceptions.ProductNotFoundException;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RequestCallback;
+import org.springframework.web.client.ResponseExtractor;
+import org.springframework.web.client.RestTemplate;
+
+import javax.management.InstanceNotFoundException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+@Service
+
+public class FakeStoreProductService implements ProductService {
+
+    RestTemplate restTemplate;
+
+    public FakeStoreProductService(RestTemplate restTemplate){
+        this.restTemplate = restTemplate;
+    }
+
+    @Override
+    public Product getProductById(Long id) throws ProductNotFoundException {
+        FakeStoreProductDto fakeStoreProductDto=restTemplate.getForObject("https://fakestoreapi.com/products/" + id,
+               FakeStoreProductDto.class);
+
+        if(fakeStoreProductDto==null){
+                   throw new ProductNotFoundException(100L,"Product not found for id"+id);
+        }
+        return ConvertFakeStoreProductDtoToProduct(fakeStoreProductDto);
+    }
+
+    @Override
+    public List<Product> getAllProducts() {
+        FakeStoreProductDto[] fakeStoreProductDtoList=
+                restTemplate.getForObject("https://fakestoreapi.com/products", FakeStoreProductDto[].class);
+
+        List<Product> productList=new ArrayList<>();
+        for(FakeStoreProductDto fakeStoreProductDto1 : fakeStoreProductDtoList){
+            productList.add(ConvertFakeStoreProductDtoToProduct(fakeStoreProductDto1));
+        }
+        return productList;
+    }
+
+    @Override
+    public Product replaceProduct(Long id, Product product) {
+        FakeStoreProductDto fakeStoreProductDto=new FakeStoreProductDto();
+        fakeStoreProductDto.setTitle(product.getTitle());
+        fakeStoreProductDto.setDescription(product.getDescription());
+        fakeStoreProductDto.setPrice(product.getPrice());
+
+        RequestCallback requestCallback=restTemplate.httpEntityCallback(fakeStoreProductDto,FakeStoreProductDto.class);
+        ResponseExtractor<ResponseEntity<FakeStoreProductDto>> responseExtractor =
+                restTemplate.responseEntityExtractor(FakeStoreProductDto.class);
+
+        FakeStoreProductDto fakeStoreProductDto1=
+                restTemplate
+                        .execute("https://fakestoreapi.com/products/" + id
+                , HttpMethod.PUT,requestCallback,responseExtractor)
+                        .getBody();
+        return ConvertFakeStoreProductDtoToProduct(fakeStoreProductDto1);
+    }
+
+    @Override
+    public Product createProduct(Product product) {
+        return null;
+    }
+
+    private Product ConvertFakeStoreProductDtoToProduct(FakeStoreProductDto fakeStoreProductDto) {
+        if (fakeStoreProductDto == null) {
+            return null;
+        }
+
+        Product product = new Product();
+        product.setId(fakeStoreProductDto.getId());
+        product.setTitle(fakeStoreProductDto.getTitle());
+        product.setDescription(fakeStoreProductDto.getDescription());
+        product.setPrice(fakeStoreProductDto.getPrice());
+
+        // Handle category mapping
+        Category category = new Category();
+        //category.setId(null); // No ID available in FakeStore DTO
+        category.setTitle(fakeStoreProductDto.getCategory());
+        //product.setCategory(category);
+
+        return product;
+    }
+
+}
